@@ -1,0 +1,183 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+//go:embed index.html app.css app.js icon.png favicon.png logo.png
+var webFS embed.FS
+
+const Port = 6412
+
+var lastUI int64 // unix seconds of last UI poll
+
+func NewServer(m *Manager) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.FS(webFS)))
+	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"app": "AdhamGet", "version": Version})
+	})
+	mux.HandleFunc("/api/list", func(w http.ResponseWriter, r *http.Request) {
+		atomic.StoreInt64(&lastUI, time.Now().Unix())
+		var out []View
+		for _, d := range m.List() {
+			out = append(out, d.View())
+		}
+		if out == nil {
+			out = []View{}
+		}
+		writeJSON(w, map[string]any{"items": out, "settings": m.Settings(), "version": Version})
+	})
+	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			var s Settings
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&s) != nil {
+				http.Error(w, "bad json", 400)
+				return
+			}
+			m.SetSettings(s)
+		}
+		writeJSON(w, m.Settings())
+	})
+	mux.HandleFunc("/api/add", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			URL     string   `json:"url"`
+			URLs    []string `json:"urls"`
+			Referer string   `json:"referer"`
+			Conns   int      `json:"conns"`
+			Show    bool     `json:"show"`
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req) != nil {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		if req.URL != "" {
+			req.URLs = append(req.URLs, req.URL)
+		}
+		var ids []string
+		for _, u := range req.URLs {
+			d, err := m.Add(u, req.Referer, req.Conns)
+			if err != nil {
+				http.Error(w, err.Error(), 400)
+				return
+			}
+			ids = append(ids, d.ID)
+		}
+		if req.Show && time.Now().Unix()-atomic.LoadInt64(&lastUI) > 5 {
+			go openUI()
+		}
+		writeJSON(w, map[string]any{"ok": true, "ids": ids})
+	})
+	mux.HandleFunc("/api/action", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID, Action string
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req) != nil {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		switch req.Action {
+		case "pause":
+			m.Pause(req.ID)
+		case "resume":
+			m.Resume(req.ID)
+		case "remove":
+			m.Remove(req.ID, false)
+		case "delete":
+			m.Remove(req.ID, true)
+		case "folder":
+			if d := m.Get(req.ID); d != nil {
+				openFolder(d.Dir, d.Path())
+			}
+		case "open":
+			if d := m.Get(req.ID); d != nil {
+				d.mu.Lock()
+				done := d.State == "done"
+				d.mu.Unlock()
+				if done {
+					openFile(d.Path())
+				}
+			}
+		case "pauseall", "resumeall":
+			for _, d := range m.List() {
+				if req.Action == "pauseall" {
+					m.Pause(d.ID)
+				} else {
+					m.Resume(d.ID)
+				}
+			}
+		case "clear":
+			for _, d := range m.List() {
+				d.mu.Lock()
+				done := d.State == "done"
+				d.mu.Unlock()
+				if done {
+					m.Remove(d.ID, false)
+				}
+			}
+		default:
+			http.Error(w, "unknown action", 400)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+	return guard(mux)
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(v)
+}
+
+// guard: only loopback Host names (anti DNS-rebinding); API writes need the
+// X-AdhamGet header; cross-origin calls are only allowed from Chrome extensions.
+func guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := r.Host
+		if hh, _, err := net.SplitHostPort(h); err == nil {
+			h = hh
+		}
+		if h != "127.0.0.1" && h != "localhost" {
+			http.Error(w, "forbidden host", 403)
+			return
+		}
+		origin := r.Header.Get("Origin")
+		self := origin == fmt.Sprintf("http://127.0.0.1:%d", Port) || origin == fmt.Sprintf("http://localhost:%d", Port)
+		ext := strings.HasPrefix(origin, "chrome-extension://") || strings.HasPrefix(origin, "moz-extension://") || strings.HasPrefix(origin, "extension://")
+		if ext {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-AdhamGet")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Private-Network", "true")
+			w.Header().Set("Vary", "Origin")
+			if r.Method == "OPTIONS" {
+				w.WriteHeader(204)
+				return
+			}
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method == "POST" {
+			if r.Header.Get("X-AdhamGet") != "1" || (origin != "" && !self && !ext) {
+				http.Error(w, "forbidden", 403)
+				return
+			}
+		}
+		if origin != "" && !self && !ext && strings.HasPrefix(r.URL.Path, "/api/") {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func uiURL() string { return fmt.Sprintf("http://127.0.0.1:%d/", Port) }
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }

@@ -3,12 +3,14 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
 )
 
-const Version = "0.1.0"
+const Version = "1.0.0"
 
 func dataDir() string {
 	if d := os.Getenv("ADHAMGET_DATA"); d != "" {
@@ -26,38 +28,54 @@ func defaultDir() string {
 	return filepath.Join(h, "Downloads", "AdhamGet")
 }
 
-// First version: command line only. The window and the local API come later.
 func main() {
-	url := flag.String("cli", "", "download this URL and exit")
-	out := flag.String("o", "", "output folder")
-	conns := flag.Int("n", 8, "connections")
+	cli := flag.String("cli", "", "download this URL from the command line and exit (testing / scripting)")
+	out := flag.String("o", "", "output folder for -cli")
+	conns := flag.Int("n", 8, "connections for -cli")
+	noui := flag.Bool("nogui", false, "do not open the window")
 	flag.Parse()
-	if *url == "" {
-		fmt.Println("usage: adhamget -cli <url> [-o folder] [-n connections]")
-		os.Exit(2)
-	}
+
 	m := NewManager(dataDir(), Settings{Dir: defaultDir(), Connections: 8, MaxConcurrent: 3, Lang: "ar"})
-	if *out != "" {
-		m.settings.Dir = *out
-	}
-	d, err := m.Add(*url, "", *conns)
-	if err != nil {
-		fmt.Println("error:", err)
-		os.Exit(2)
-	}
-	start := time.Now()
-	go func() {
-		for {
-			v := d.View()
-			fmt.Printf("\r%s  %.1f%%  %.2f MB/s   ", v.Name, v.Progress, v.Speed/1e6)
-			time.Sleep(500 * time.Millisecond)
+	if *cli != "" {
+		if *out != "" {
+			m.settings.Dir = *out
 		}
-	}()
-	m.Wait(d)
-	v := d.View()
-	if v.State != "done" {
-		fmt.Println("\nfailed:", v.Err)
-		os.Exit(1)
+		d, err := m.Add(*cli, "", *conns)
+		if err != nil {
+			fmt.Println("error:", err)
+			os.Exit(2)
+		}
+		start := time.Now()
+		go func() {
+			for {
+				v := d.View()
+				fmt.Printf("\r%s  %.1f%%  %.2f MB/s   ", v.Name, v.Progress, v.Speed/1e6)
+				time.Sleep(500 * time.Millisecond)
+			}
+		}()
+		m.Wait(d)
+		v := d.View()
+		if v.State != "done" {
+			fmt.Println("\nfailed:", v.Err)
+			os.Exit(1)
+		}
+		fmt.Printf("\ndone: %s (%d bytes, %d connections, %.1fs)\n", d.Path(), v.Size, v.Conns, time.Since(start).Seconds())
+		return
 	}
-	fmt.Printf("\ndone: %s (%d bytes, %d connections, %.1fs)\n", d.Path(), v.Size, v.Conns, time.Since(start).Seconds())
+
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", Port))
+	if err != nil {
+		// already running: just show the window
+		if !*noui {
+			openUI()
+		}
+		return
+	}
+	if !*noui {
+		go func() { time.Sleep(300 * time.Millisecond); openUI() }()
+	}
+	srv := &http.Server{Handler: NewServer(m)}
+	if err := srv.Serve(ln); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
 }
