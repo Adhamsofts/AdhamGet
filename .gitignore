@@ -1,0 +1,8 @@
+# build output
+dist/
+installer/payload/
+*.syso
+*.exe
+# local data
+*.agpart
+.adhamget/
