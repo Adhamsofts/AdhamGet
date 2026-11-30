@@ -23,6 +23,17 @@ func dataDir() string {
 	return filepath.Join(h, ".adhamget")
 }
 
+// logDir is %LOCALAPPDATA%\AdhamGet\logs on Windows.
+func logDir() string {
+	if d := os.Getenv("ADHAMGET_LOGS"); d != "" {
+		return d
+	}
+	if d := os.Getenv("LOCALAPPDATA"); d != "" {
+		return filepath.Join(d, "AdhamGet", "logs")
+	}
+	return filepath.Join(dataDir(), "..", "logs")
+}
+
 func defaultDir() string {
 	h, _ := os.UserHomeDir()
 	return filepath.Join(h, "Downloads", "AdhamGet")
@@ -35,6 +46,8 @@ func main() {
 	noui := flag.Bool("nogui", false, "do not open the window")
 	flag.Parse()
 
+	InitLogger(logDir())
+	logInfo("AdhamGet %s starting (data=%s logs=%s)", Version, dataDir(), logDir())
 	m := NewManager(dataDir(), Settings{Dir: defaultDir(), Connections: 8, MaxConcurrent: 3, Lang: "ar"})
 	if *cli != "" {
 		if *out != "" {

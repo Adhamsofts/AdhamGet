@@ -153,6 +153,7 @@ func guard(next http.Handler) http.Handler {
 			h = hh
 		}
 		if h != "127.0.0.1" && h != "localhost" {
+			logWarn("blocked request: bad host %q path=%s", r.Host, r.URL.Path)
 			http.Error(w, "forbidden host", 403)
 			return
 		}
@@ -172,6 +173,7 @@ func guard(next http.Handler) http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method == "POST" {
 			if r.Header.Get("X-AdhamGet") != "1" || (origin != "" && !self && !ext) {
+				logWarn("blocked write request path=%s origin=%q", r.URL.Path, origin)
 				http.Error(w, "forbidden", 403)
 				return
 			}

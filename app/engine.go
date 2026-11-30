@@ -198,6 +198,7 @@ func (m *Manager) Add(rawURL, referer string, conns int) (*Download, error) {
 	m.mu.Lock()
 	m.items = append(m.items, d)
 	m.mu.Unlock()
+	logInfo("queued id=%s url=%s connections=%d", d.ID, sanitizeURL(d.URL), conns)
 	m.save()
 	m.schedule()
 	return d, nil
@@ -270,6 +271,7 @@ func (m *Manager) Pause(id string) {
 	if c != nil && st == "downloading" {
 		c()
 	}
+	logInfo("paused id=%s", id)
 	m.save()
 	m.schedule()
 }
@@ -286,6 +288,7 @@ func (m *Manager) Resume(id string) {
 		d.Err = ""
 	}
 	d.mu.Unlock()
+	logInfo("resume requested id=%s", id)
 	m.save()
 	m.schedule()
 }
@@ -318,6 +321,7 @@ func (m *Manager) UpdateURL(id, rawURL, referer string) error {
 		d.Referer = referer
 	}
 	d.Revalidate = true
+	logInfo("link edited id=%s new url=%s", d.ID, sanitizeURL(d.URL))
 	if d.State == "error" || d.State == "paused" {
 		d.State = "queued"
 		d.Err = ""
@@ -352,6 +356,7 @@ func (m *Manager) Remove(id string, deleteFiles bool) {
 		}
 	}
 	m.mu.Unlock()
+	logInfo("removed id=%s deleteFiles=%v", id, deleteFiles)
 	os.Remove(d.part())
 	if deleteFiles {
 		os.Remove(d.Path())
@@ -377,6 +382,7 @@ func (m *Manager) fail(d *Download, err error) {
 	if d.State == "downloading" {
 		d.State = "error"
 		d.Err = err.Error()
+		logError("failed id=%s url=%s err=%v", d.ID, sanitizeURL(d.URL), err)
 	}
 	d.mu.Unlock()
 }
@@ -422,6 +428,7 @@ func (m *Manager) probe(ctx context.Context, d *Download) error {
 		d.Name = fileName(resp, d.URL)
 		d.Name = uniqueName(d.Dir, d.Name)
 	}
+	logInfo("probe id=%s http=%d size=%d ranges=%v name=%q", d.ID, resp.StatusCode, d.Size, d.Ranges, d.Name)
 	return nil
 }
 
@@ -490,6 +497,7 @@ func (m *Manager) run(ctx context.Context, d *Download) {
 			d.Segs = nil // different file behind the new link: start over
 			needProbe = true
 		}
+		logInfo("link check id=%s old size=%d new size=%d ranges=%v restart=%v", d.ID, oldSize, d.Size, d.Ranges, needProbe)
 		d.Revalidate = false
 		d.mu.Unlock()
 		if needProbe {
@@ -540,6 +548,7 @@ func (m *Manager) run(ctx context.Context, d *Download) {
 		resumed += s.Done
 	}
 	d.mu.Unlock()
+	logInfo("run id=%s name=%q already=%d size=%d segments=%d", d.ID, d.Name, resumed, d.Size, len(d.Segs))
 	atomic.StoreInt64(&d.bytes, resumed)
 	d.last = resumed
 
@@ -604,6 +613,7 @@ func (m *Manager) run(ctx context.Context, d *Download) {
 	}
 	d.mu.Lock()
 	d.State = "done"
+	logInfo("done id=%s name=%q bytes=%d", d.ID, d.Name, d.Size)
 	d.mu.Unlock()
 }
 
@@ -645,6 +655,7 @@ func (m *Manager) segment(ctx context.Context, d *Download, f *os.File, i int) e
 		if attempts++; attempts > 6 || errors.Is(err, errFatal) {
 			return err
 		}
+		logWarn("segment retry id=%s seg=%d attempt=%d err=%v", d.ID, i, attempts, err)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
