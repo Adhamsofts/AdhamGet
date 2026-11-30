@@ -79,6 +79,7 @@ func NewServer(m *Manager) http.Handler {
 	mux.HandleFunc("/api/action", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ID, Action string
+			URL        string
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req) != nil {
 			http.Error(w, "bad json", 400)
@@ -93,6 +94,11 @@ func NewServer(m *Manager) http.Handler {
 			m.Remove(req.ID, false)
 		case "delete":
 			m.Remove(req.ID, true)
+		case "seturl":
+			if err := m.UpdateURL(req.ID, req.URL, ""); err != nil {
+				http.Error(w, err.Error(), 400)
+				return
+			}
 		case "folder":
 			if d := m.Get(req.ID); d != nil {
 				openFolder(d.Dir, d.Path())

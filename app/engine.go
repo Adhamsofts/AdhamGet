@@ -26,20 +26,21 @@ type Seg struct {
 }
 
 type Download struct {
-	ID       string    `json:"id"`
-	URL      string    `json:"url"`
-	Name     string    `json:"name"`
-	Dir      string    `json:"dir"`
-	Size     int64     `json:"size"` // -1 unknown
-	Ranges   bool      `json:"ranges"`
-	Segs     []Seg     `json:"segs"`
-	State    string    `json:"state"` // queued, downloading, paused, done, error
-	Err      string    `json:"error,omitempty"`
-	Added    time.Time `json:"added"`
-	Conns    int       `json:"conns"`
-	Referer  string    `json:"referer,omitempty"`
-	Speed    float64   `json:"speed"`
-	Received int64     `json:"received"`
+	ID         string    `json:"id"`
+	URL        string    `json:"url"`
+	Name       string    `json:"name"`
+	Dir        string    `json:"dir"`
+	Size       int64     `json:"size"` // -1 unknown
+	Ranges     bool      `json:"ranges"`
+	Segs       []Seg     `json:"segs"`
+	State      string    `json:"state"` // queued, downloading, paused, done, error
+	Err        string    `json:"error,omitempty"`
+	Added      time.Time `json:"added"`
+	Conns      int       `json:"conns"`
+	Referer    string    `json:"referer,omitempty"`
+	Revalidate bool      `json:"revalidate,omitempty"`
+	Speed      float64   `json:"speed"`
+	Received   int64     `json:"received"`
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -124,6 +125,7 @@ func (m *Manager) save() {
 		d.mu.Lock()
 		c := &Download{ID: d.ID, URL: d.URL, Name: d.Name, Dir: d.Dir, Size: d.Size, Ranges: d.Ranges,
 			Segs: append([]Seg(nil), d.Segs...), State: d.State, Err: d.Err, Added: d.Added, Conns: d.Conns, Referer: d.Referer}
+		c.Revalidate = d.Revalidate
 		d.mu.Unlock()
 		list = append(list, c)
 	}
@@ -288,6 +290,44 @@ func (m *Manager) Resume(id string) {
 	m.schedule()
 }
 
+// UpdateURL replaces the link of a download (e.g. an expired or locked link) and
+// keeps the bytes already on disk. The new link is checked on resume: same size and
+// range support means it continues where it stopped; otherwise it starts over.
+func (m *Manager) UpdateURL(id, rawURL, referer string) error {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errors.New("invalid url: only http/https links are supported")
+	}
+	d := m.Get(id)
+	if d == nil {
+		return errors.New("download not found")
+	}
+	d.mu.Lock()
+	st := d.State
+	d.mu.Unlock()
+	if st == "done" {
+		return errors.New("download already finished")
+	}
+	if st == "downloading" {
+		m.Pause(id)
+	}
+	d.wg.Wait()
+	d.mu.Lock()
+	d.URL = u.String()
+	if referer != "" {
+		d.Referer = referer
+	}
+	d.Revalidate = true
+	if d.State == "error" || d.State == "paused" {
+		d.State = "queued"
+		d.Err = ""
+	}
+	d.mu.Unlock()
+	m.save()
+	m.schedule()
+	return nil
+}
+
 func (m *Manager) Remove(id string, deleteFiles bool) {
 	d := m.Get(id)
 	if d == nil {
@@ -435,7 +475,27 @@ func (m *Manager) run(ctx context.Context, d *Download) {
 
 	d.mu.Lock()
 	needProbe := d.Name == "" || len(d.Segs) == 0
+	revalidate := d.Revalidate && !needProbe
+	oldSize, oldRanges := d.Size, d.Ranges
 	d.mu.Unlock()
+	if revalidate {
+		if err := m.probe(ctx, d); err != nil {
+			if ctx.Err() == nil {
+				m.fail(d, err)
+			}
+			return
+		}
+		d.mu.Lock()
+		if d.Size != oldSize || d.Ranges != oldRanges {
+			d.Segs = nil // different file behind the new link: start over
+			needProbe = true
+		}
+		d.Revalidate = false
+		d.mu.Unlock()
+		if needProbe {
+			os.Remove(d.part())
+		}
+	}
 	if needProbe {
 		if err := m.probe(ctx, d); err != nil {
 			if ctx.Err() == nil {
