@@ -12,7 +12,7 @@ table{width:100%;border-collapse:collapse}
 th{color:var(--mut);font-weight:600;text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}
 td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 td.name{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-td.num{direction:ltr;text-align:start;white-space:nowrap}
+td.num{white-space:nowrap}
 .bar{height:8px;background:#0b121a;border-radius:6px;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:var(--acc);transition:width .4s}
 .done .bar i{background:var(--ok)}.error .bar i{background:var(--err)}
 .st-error{color:var(--err)}.st-done{color:var(--ok)}
@@ -25,4 +25,4 @@ dialog label{display:flex;flex-direction:column;gap:4px;margin:10px 0}
 input,textarea{background:#0b121a;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px;font:inherit}
 textarea{width:100%}.btns{display:flex;gap:8px;margin-top:12px}
 
-.num{unicode-bidi:isolate}small.num{display:block}
+.num{direction:ltr;unicode-bidi:isolate;text-align:start}small.num{display:block}
