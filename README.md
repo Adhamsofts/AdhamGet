@@ -1,0 +1,60 @@
+<p align="center"><img src="assets/adhamget-logo.png" alt="AdhamGet" width="420"></p>
+
+# AdhamGet
+
+A download manager for Windows in the spirit of IDM, built by Adham Elzorkani. It splits a download over several connections, pauses and resumes, keeps a queue, and takes links from your browser through a small extension. The interface is Arabic first, with English one click away.
+
+![AdhamGet window](assets/screenshot.png)
+
+## What it does
+
+- Segmented downloads: up to 32 connections per file over HTTP and HTTPS.
+- Pause and resume, also after the app is closed. Progress is stored in `downloads.json` next to a `.agpart` file.
+- Queue with a limit on simultaneous downloads (default 3), speed, progress and time left.
+- Automatic retry when a connection drops. A server that ignores Range requests falls back to one connection.
+- **Edit link**: if a link expires or gets locked, edit the URL on that item. If the new link points to a file of the same size that supports ranges, the download continues from the bytes already on disk. If the file differs, it starts over.
+- Browser extension for Chrome, Edge, Brave and Firefox: right click a link, choose "Download with AdhamGet".
+- Real log file with rotation (see Logs below).
+- Installer for Windows with Start menu and desktop shortcuts and an uninstaller. No admin rights needed.
+
+## Install (Windows)
+
+1. Download `AdhamGet-1.0.0.zip` from the Releases page and unzip it.
+2. Run `AdhamGet-Setup.exe`. The build is not code signed, so Windows SmartScreen may warn: click More info, then Run anyway.
+3. Open AdhamGet from the Start menu. Load the extension as described in [extension/README.md](extension/README.md).
+
+The app shows its window in Edge or Chrome app mode (one of them is on almost every Windows PC) and falls back to your default browser. It listens on `127.0.0.1:6412` only.
+
+## Logs
+
+`%LOCALAPPDATA%\AdhamGet\logs\adhamget.log` (Start menu shortcut: "AdhamGet logs"). One line per event with a timestamp and level: queued, probe result, resume, pause, link edited, segment retries, done, errors, and blocked API requests. Files rotate at 1 MiB and 5 old files are kept. Set `ADHAMGET_LOG_LEVEL=debug|info|warn|error` to change the level. Query strings and credentials in URLs are never written to the log.
+
+## Build and test
+
+Needs Go 1.21 or newer. No third party Go packages.
+
+```
+cd app
+go test ./...          # engine, API, edit link and logger tests
+go build -o adhamget . # runs on Linux/macOS too, handy for development
+./adhamget -cli https://example.com/file.zip -n 8   # download without the window
+```
+
+`bash build.sh` runs the tests, cross compiles the Windows app and installer and writes `dist/AdhamGet-<version>.zip`.
+
+## Tested and not tested
+
+Tested (automated, on Linux): segmented download with hash check, pause and resume, resume after restarting the manager, dropped connections, servers without Range support, errors, the queue limit, the API guard, edit link on a dead link (continues instead of restarting) and on a different file (restarts), and the logger. A 27.5 MB file was also downloaded over HTTPS with 8 connections and matched a curl download byte for byte.
+
+Not tested on a real Windows machine: running the installer, shortcuts and uninstall, the app window in Edge/Chrome, start with Windows, the embedded icon, and loading the extension in each browser. See [docs/DEVLOG.md](docs/DEVLOG.md) for details and the design decisions.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `app/` | The program (Go): download engine, local API, web UI, logger, tests |
+| `extension/` | Browser extension (Manifest V3; Chromium and Firefox manifests) |
+| `installer/` | Windows setup program |
+| `assets/` | Logo, icon, screenshot |
+| `docs/DEVLOG.md` | Design decisions and problems solved |
+| `build.sh` | Tests, build and release zip |
