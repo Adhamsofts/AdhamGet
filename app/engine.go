@@ -57,6 +57,7 @@ type Settings struct {
 	Connections   int    `json:"connections"`
 	MaxConcurrent int    `json:"maxConcurrent"`
 	Lang          string `json:"lang"`
+	Popup         string `json:"popup"` // "off" disables the per-download window; anything else means on
 }
 
 type Manager struct {
@@ -155,6 +156,9 @@ func (m *Manager) SetSettings(s Settings) {
 	}
 	if s.Lang == "ar" || s.Lang == "en" {
 		m.settings.Lang = s.Lang
+	}
+	if s.Popup == "on" || s.Popup == "off" {
+		m.settings.Popup = s.Popup
 	}
 	m.mu.Unlock()
 	m.SaveSettings()
@@ -728,6 +732,7 @@ type View struct {
 	ETA                            int64
 	Conns                          int
 	Ranges                         bool
+	Segs                           []Seg
 }
 
 func (d *Download) View() View {
@@ -742,6 +747,7 @@ func (d *Download) View() View {
 	}
 	v := View{ID: d.ID, URL: d.URL, Name: d.Name, Dir: d.Dir, State: d.State, Err: d.Err,
 		Size: d.Size, Received: rec, Speed: d.Speed, Conns: len(d.Segs), Ranges: d.Ranges, ETA: -1}
+	v.Segs = append([]Seg(nil), d.Segs...)
 	if d.Size > 0 {
 		v.Progress = float64(rec) / float64(d.Size) * 100
 		if d.Speed > 0 && d.State == "downloading" {

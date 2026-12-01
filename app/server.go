@@ -8,16 +8,38 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
 
-//go:embed index.html app.css app.js icon.png favicon.png logo.png
+//go:embed index.html app.css app.js dl.html dl.js icon.png favicon.png logo.png
 var webFS embed.FS
 
 const Port = 6412
 
 var lastUI int64 // unix seconds of last UI poll
+
+// openWindow opens a URL in its own app window; tests replace it.
+var openWindow = openWin
+
+var winMu sync.Mutex
+var winSeen = map[string]int64{} // download id -> unix seconds of the last poll from its window
+
+// showDownloadWindow opens the per-download window unless one is already polling.
+func showDownloadWindow(id string) {
+	winMu.Lock()
+	seen := winSeen[id]
+	winMu.Unlock()
+	if time.Now().Unix()-seen <= 3 {
+		return
+	}
+	winMu.Lock()
+	winSeen[id] = time.Now().Unix() // stop double opens while the window starts
+	winMu.Unlock()
+	logInfo("open download window id=%s", id)
+	openWindow(fmt.Sprintf("http://127.0.0.1:%d/dl.html?id=%s", Port, id), 560, 600)
+}
 
 func NewServer(m *Manager) http.Handler {
 	mux := http.NewServeMux()
@@ -35,6 +57,17 @@ func NewServer(m *Manager) http.Handler {
 			out = []View{}
 		}
 		writeJSON(w, map[string]any{"items": out, "settings": m.Settings(), "version": Version})
+	})
+	mux.HandleFunc("/api/item", func(w http.ResponseWriter, r *http.Request) {
+		d := m.Get(r.URL.Query().Get("id"))
+		if d == nil {
+			http.Error(w, "not found", 404)
+			return
+		}
+		winMu.Lock()
+		winSeen[d.ID] = time.Now().Unix()
+		winMu.Unlock()
+		writeJSON(w, map[string]any{"item": d.View(), "settings": m.Settings()})
 	})
 	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
@@ -74,6 +107,11 @@ func NewServer(m *Manager) http.Handler {
 		if req.Show && time.Now().Unix()-atomic.LoadInt64(&lastUI) > 5 {
 			go openUI()
 		}
+		if m.Settings().Popup != "off" && len(ids) <= 5 {
+			for _, id := range ids {
+				go showDownloadWindow(id)
+			}
+		}
 		writeJSON(w, map[string]any{"ok": true, "ids": ids})
 	})
 	mux.HandleFunc("/api/action", func(w http.ResponseWriter, r *http.Request) {
@@ -98,6 +136,10 @@ func NewServer(m *Manager) http.Handler {
 			if err := m.UpdateURL(req.ID, req.URL, ""); err != nil {
 				http.Error(w, err.Error(), 400)
 				return
+			}
+		case "window":
+			if d := m.Get(req.ID); d != nil {
+				go showDownloadWindow(d.ID)
 			}
 		case "folder":
 			if d := m.Get(req.ID); d != nil {
