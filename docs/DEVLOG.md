@@ -32,6 +32,12 @@ Notes on how AdhamGet was built: what was decided and why, and what went wrong. 
 - **A plain Python `http.server` does not support Range.** Used for a first demo, it showed the single connection fallback working, which is why that fallback has a test of its own.
 - **Secrets in URLs.** Logging the URL as is would put one time tokens in a file on disk. URLs are stripped to scheme, host and path before logging, and a test checks that a token never reaches the file.
 
+## 1.2: per-download window
+
+Adham asked for each download to have its own window with size, downloaded amount, speed and time left, like IDM. The window is a second page (`dl.html`) that polls a new `/api/item` endpoint every 0.7 s. The server opens it for each new download in the same Edge/Chrome app mode as the main window, up to 5 at once, and remembers which windows are polling so it never opens two for one download. A Settings checkbox turns the auto-open off. The first version also showed the link under the file name; Adham asked to hide it, so it is gone. Cancel pauses the download and closes the window.
+
+Tested on Linux only: `go test -race` (new tests for the item API, one window per download and the off setting) and headless Chrome screenshots against a throttled local server. Not yet tried on Windows: the real pop-up window size, `window.close()` in an app window, and resizing when details are hidden.
+
 ## Verification
 
 Automated tests run on Linux with `go test -race`. A 27.5 MB real file over HTTPS with 8 connections matched a curl download (same SHA-256). The UI was rendered in headless Chrome and inspected.
