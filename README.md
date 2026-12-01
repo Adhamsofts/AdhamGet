@@ -6,6 +6,10 @@ A download manager for Windows in the spirit of IDM, built by Adham Elzorkani. I
 
 ![AdhamGet window](assets/screenshot.png)
 
+The download window (new in 1.2), one per download. Screenshot from Linux; not yet seen on Windows.
+
+<p align="center"><img src="assets/download-window.png" width="420" alt="AdhamGet download window"></p>
+
 ## What it does
 
 - Segmented downloads: up to 32 connections per file over HTTP and HTTPS.
@@ -56,6 +60,6 @@ Not tested on a real Windows machine: running the installer, shortcuts and unins
 | `app/` | The program (Go): download engine, local API, web UI, logger, tests |
 | `extension/` | Browser extension (Manifest V3; Chromium and Firefox manifests) |
 | `installer/` | Windows setup program |
-| `assets/` | Logo, icon, screenshot |
+| `assets/` | Logo, icon, screenshots |
 | `docs/DEVLOG.md` | Design decisions and problems solved |
 | `build.sh` | Tests, build and release zip |
