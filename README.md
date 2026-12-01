@@ -12,6 +12,7 @@ A download manager for Windows in the spirit of IDM, built by Adham Elzorkani. I
 - Pause and resume, also after the app is closed. Progress is stored in `downloads.json` next to a `.agpart` file.
 - Queue with a limit on simultaneous downloads (default 3), speed, progress and time left.
 - Automatic retry when a connection drops. A server that ignores Range requests falls back to one connection.
+- **Download window** (1.2): each download opens its own small window, like IDM, with file size, downloaded amount, transfer rate, time left, resume support, a map of the file parts and one row per connection. It can be turned off in Settings. Tested on Linux only so far; not yet tried on Windows.
 - **Edit link**: if a link expires or gets locked, edit the URL on that item. If the new link points to a file of the same size that supports ranges, the download continues from the bytes already on disk. If the file differs, it starts over.
 - Browser extension for Chrome, Edge, Brave and Firefox: right click a link, choose "Download with AdhamGet".
 - Real log file with rotation (see Logs below).
@@ -19,7 +20,7 @@ A download manager for Windows in the spirit of IDM, built by Adham Elzorkani. I
 
 ## Install (Windows)
 
-1. Download `AdhamGet-1.0.0.zip` from the Releases page and unzip it.
+1. Download `AdhamGet-<version>.zip` from the Releases page and unzip it.
 2. Run `AdhamGet-Setup.exe`. The build is not code signed, so Windows SmartScreen may warn: click More info, then Run anyway.
 3. Open AdhamGet from the Start menu. Load the extension as described in [extension/README.md](extension/README.md).
 
