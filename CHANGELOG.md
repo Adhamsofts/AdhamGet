@@ -2,6 +2,13 @@
 
 What changed in each version and why. Dates come from the git history. Anything not tested is said so.
 
+## Unreleased (2026-12-03, source only)
+
+Added
+- "Problem? Email" with Adham's address in the app footer and in the download window when a download fails, in Arabic and English. The installer README has it too.
+
+Tested: `go vet`, `go test`, a Linux build, a Windows cross compile, and headless Chrome screenshots of both pages (Arabic). Not tested on Windows. The installer and release zip were not rebuilt, so released builds do not have this yet.
+
 ## Extension 1.1.0 (2026-12-03)
 
 Adham reported that the extension sometimes shows an error. He did not have the error text, so these fixes come from reading the code, not from reproducing his case.
