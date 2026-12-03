@@ -2,12 +2,12 @@ const T={
  ar:{dstatus:"حالة التنزيل",status:"الحالة",size:"حجم الملف",downloaded:"تم تنزيل",speed:"سرعة التنزيل",eta:"الوقت المتبقي",resumable:"إمكانية الاستئناف",
   pause:"إيقاف مؤقت",resume:"استئناف",cancel:"إلغاء",hide:"<< إخفاء التفاصيل",show:"إظهار التفاصيل >>",open:"فتح",folderBtn:"المجلد",close:"إغلاق",
   segmap:"أجزاء الملف والاتصالات",info:"المعلومات",yes:"نعم",no:"لا",unknown:"غير معروف",
-  queued:"في الطابور",downloading:"جارٍ استقبال البيانات…",paused:"متوقف مؤقتًا",done:"اكتمل التنزيل",error:"خطأ",
+  queued:"في الطابور",downloading:"جارٍ استقبال البيانات…",paused:"متوقف مؤقتًا",done:"اكتمل التنزيل",error:"خطأ",problem:"مشكلة؟ راسلني:",
   cdone:"اكتمل",cwait:"في الانتظار",crecv:"جارٍ الاستقبال…",cpaused:"متوقف",notfound:"التنزيل غير موجود (اتشال من القايمة)"},
  en:{dstatus:"Download status",status:"Status",size:"File size",downloaded:"Downloaded",speed:"Transfer rate",eta:"Time left",resumable:"Resume capability",
   pause:"Pause",resume:"Resume",cancel:"Cancel",hide:"<< Hide details",show:"Show details >>",open:"Open",folderBtn:"Folder",close:"Close",
   segmap:"File parts and connections",info:"Info",yes:"Yes",no:"No",unknown:"Unknown",
-  queued:"Queued",downloading:"Receiving data…",paused:"Paused",done:"Download complete",error:"Error",
+  queued:"Queued",downloading:"Receiving data…",paused:"Paused",done:"Download complete",error:"Error",problem:"Problem? Email:",
   cdone:"Done",cwait:"Waiting",crecv:"Receiving data…",cpaused:"Stopped",notfound:"Download not found (removed from the list)"}
 };
 let lang=localStorage.getItem("lang")||"ar",cur=null,hidden=false;
@@ -26,7 +26,7 @@ function render(v){
   cur=v;document.title=(v.Size>0?v.Progress.toFixed(0)+"% ":"")+(v.Name||"AdhamGet");
   $("#name").textContent=v.Name||v.URL;
   const st=v.State==="error"?t("error")+": "+v.Err:t(v.State);
-  $("#st").textContent=st;$("#size").textContent=v.Size>0?fmtB(v.Size):t("unknown");
+  $("#st").textContent=st;$("#rep").hidden=v.State!=="error";$("#size").textContent=v.Size>0?fmtB(v.Size):t("unknown");
   const pct=v.Size>0?v.Progress:(v.State==="done"?100:0);
   $("#rec").textContent=fmtB(v.Received)+(v.Size>0?" ("+pct.toFixed(2)+"%)":"");
   $("#spd").textContent=v.State==="downloading"?fmtB(v.Speed)+"/s":"-";
