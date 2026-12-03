@@ -18,3 +18,6 @@ The release zip already contains the two ready-made folders (`Extension\Chrome-E
 
 ## Use
 Right-click a link, image, video or page and choose "Download with AdhamGet", or click the toolbar icon and paste a link.
+
+## Version 1.1.0
+Clearer error messages (app not running, link not supported, app not responding), a timeout with one retry, and a popup that works in Firefox. Only http and https links can be sent.

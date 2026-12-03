@@ -1,7 +1,34 @@
 const api = (typeof browser !== "undefined") ? browser : chrome;
 const s = document.getElementById("s"), u = document.getElementById("u");
-api.runtime.sendMessage({ type: "ping" }, ok => { s.textContent = ok ? "● متصل بالبرنامج / Connected" : "● البرنامج غير شغال / App not running"; });
-api.tabs.query({ active: true, currentWindow: true }, tabs => { if (tabs[0]) u.value = tabs[0].url; });
-function go(url) { api.runtime.sendMessage({ type: "add", url }, ok => { s.textContent = ok ? "تمت الإضافة / Added" : "فشل: شغّل البرنامج / Failed: start the app"; }); }
-document.getElementById("go").onclick = () => go(u.value.trim());
-document.getElementById("pg").onclick = () => api.tabs.query({ active: true, currentWindow: true }, t => go(t[0].url));
+const TEXT = {
+  app: "فشل: شغّل البرنامج / Failed: start the app",
+  url: "الرابط غير صالح (http أو https فقط) / Invalid link (http or https only)",
+  rejected: "البرنامج رفض الطلب / The app rejected the request",
+  timeout: "البرنامج لا يرد / The app is not responding",
+  unknown: "حدث خطأ / Something went wrong"
+};
+// Promise form works in Chrome (MV3) and Firefox; callbacks do not work on Firefox's browser.* namespace.
+async function call(msg) {
+  try { return await api.runtime.sendMessage(msg); } catch (e) { return undefined; }
+}
+async function activeTab() {
+  try { const t = await api.tabs.query({ active: true, currentWindow: true }); return t && t[0]; } catch (e) { return undefined; }
+}
+async function init() {
+  s.textContent = "…";
+  const ok = await call({ type: "ping" });
+  s.textContent = ok ? "● متصل بالبرنامج / Connected" : "● البرنامج غير شغال / App not running";
+  const t = await activeTab();
+  if (t && t.url) u.value = t.url;
+}
+async function go(url) {
+  url = (url || "").trim();
+  if (!url) { s.textContent = TEXT.url; return; }
+  s.textContent = "…";
+  const r = await call({ type: "add", url });
+  if (r && r.ok) s.textContent = "تمت الإضافة / Added";
+  else s.textContent = TEXT[(r && r.reason) || "app"] || TEXT.unknown;
+}
+document.getElementById("go").onclick = () => go(u.value);
+document.getElementById("pg").onclick = async () => { const t = await activeTab(); go(t && t.url); };
+init();
