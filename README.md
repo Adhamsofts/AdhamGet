@@ -53,6 +53,17 @@ Tested (automated, on Linux): segmented download with hash check, pause and resu
 
 Not tested on a real Windows machine: running the installer, shortcuts and uninstall, the app window in Edge/Chrome, start with Windows, the embedded icon, and loading the extension in each browser. See [docs/DEVLOG.md](docs/DEVLOG.md) for details and the design decisions.
 
+## Report a problem
+
+If something breaks, write to Adham at **Elbrensh9@gmail.com**.
+Please include:
+- what you were doing and what you expected
+- the exact error text, or a screenshot
+- your Windows version and browser (Chrome, Edge, Brave or Firefox) and their versions
+- the AdhamGet version (shown in the app) and the log file from `%LOCALAPPDATA%\AdhamGet\logs`
+
+The log keeps URLs without the query string, but check it for anything private before you send it. Fixes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Layout
 
 | Path | What |
