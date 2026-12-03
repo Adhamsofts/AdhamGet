@@ -27,6 +27,9 @@ AdhamGet 1.0  -  برنامج التنزيل من تطوير أدهم الزرق
 السجلات (logs): قائمة ابدأ > AdhamGet logs  (أو %LOCALAPPDATA%\AdhamGet\logs\adhamget.log) — ملف يتدوّر تلقائيًا، وفيه كل أحداث التنزيل والأخطاء.
 الإزالة: الإعدادات > التطبيقات، أو Uninstall AdhamGet من قائمة ابدأ.
 
+لو حصلت مشكلة: راسل أدهم على Elbrensh9@gmail.com (اكتب نص الخطأ والمتصفح ونسخة ويندوز، وأرفق ملف السجل لو تحب).
+Problem? Email Elbrensh9@gmail.com with the error text, your browser and Windows version.
+
 English quick start: run AdhamGet-Setup.exe, open AdhamGet from the Start menu, load the extension
 from the Extension folder (see steps above). Source code is in the Source folder
 (Go 1.21+; GOOS=windows go build).
