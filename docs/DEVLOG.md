@@ -38,6 +38,12 @@ Adham asked for each download to have its own window with size, downloaded amoun
 
 Tested on Linux only: `go test -race` (new tests for the item API, one window per download and the off setting) and headless Chrome screenshots against a throttled local server. Not yet tried on Windows: the real pop-up window size, `window.close()` in an app window, and resizing when details are hidden.
 
+## Extension 1.1.0: fewer confusing errors
+
+Adham said the extension sometimes shows an error but could not recall the text, so this came from reading the code. The notification said "start the app" for every failure, including a link the app refuses (chrome://, blob:, data:) or a server error. Requests had no timeout and could hang. The popup used callbacks on the `browser` namespace, which Firefox does not support. Now: only http/https links are sent, requests time out after 5 s and retry once, each failure has its own Arabic and English message, and the popup uses promises.
+
+Tested with a Node script that runs `background.js` against a mock server (bad scheme, 400, a 500 then success, a hang, app down). Not tested in a real browser or against the real app.
+
 ## Verification
 
 Automated tests run on Linux with `go test -race`. A 27.5 MB real file over HTTPS with 8 connections matched a curl download (same SHA-256). The UI was rendered in headless Chrome and inspected.
