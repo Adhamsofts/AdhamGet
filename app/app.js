@@ -5,14 +5,14 @@ const T = {
   queued:"في الطابور",downloading:"جارٍ التنزيل",paused:"متوقف",done:"مكتمل",error:"خطأ",pause:"إيقاف",resume:"استئناف",remove:"إزالة",folderBtn:"المجلد",open:"فتح",
   retry:"إعادة",win:"نافذة التنزيل",popup:"افتح نافذة منفصلة لكل تنزيل",
   edit:"تعديل الرابط",editHelp:"الصق الرابط الجديد. التنزيل يكمل من حيث وقف لو الملف هو نفسه.",
-  unknown:"غير معروف",foot:"تنزيلات: ",speedTotal:"السرعة الكلية: ",noRange:"(اتصال واحد، الموقع لا يدعم الاستئناف)",del:"حذف مع الملف",confirmDel:"حذف الملف من الجهاز أيضًا؟"},
+  unknown:"غير معروف",problem:"مشكلة؟ راسلني:",foot:"تنزيلات: ",speedTotal:"السرعة الكلية: ",noRange:"(اتصال واحد، الموقع لا يدعم الاستئناف)",del:"حذف مع الملف",confirmDel:"حذف الملف من الجهاز أيضًا؟"},
  en:{owner:"by Adham Elzorkani",add:"Add download",pauseAll:"Pause all",resumeAll:"Resume all",clearDone:"Clear finished",settings:"Settings",
   name:"Name",size:"Size",progress:"Progress",speed:"Speed",eta:"Time left",status:"Status",empty:"No downloads yet. Click “Add download” or use the browser extension.",
   addHelp:"Paste one or more links (one per line).",conns:"Connections",start:"Start",cancel:"Cancel",folder:"Save folder",maxc:"Simultaneous downloads",save:"Save",
   queued:"Queued",downloading:"Downloading",paused:"Paused",done:"Done",error:"Error",pause:"Pause",resume:"Resume",remove:"Remove",folderBtn:"Folder",open:"Open",
   retry:"Retry",win:"Download window",popup:"Open a separate window for each download",
   edit:"Edit link",editHelp:"Paste the new link. The download continues where it stopped if it is the same file.",
-  unknown:"Unknown",foot:"Downloads: ",speedTotal:"Total speed: ",noRange:"(single connection, server can't resume)",del:"Delete with file",confirmDel:"Also delete the file from disk?"}
+  unknown:"Unknown",problem:"Problem? Email:",foot:"Downloads: ",speedTotal:"Total speed: ",noRange:"(single connection, server can't resume)",del:"Delete with file",confirmDel:"Also delete the file from disk?"}
 };
 let editId=null;
 let lang = localStorage.getItem("lang") || "ar", cfg = null;
